@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Fenix Tap — демо Telegram Mini App (тапалка)</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+  :root{--gold:#ffcf3f;--bg:#0b0e16;--card:#161b2b;--mut:#8a96b3;--accent:#36c08a;--line:#28324b}
+  html,body{height:100%}
+  body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(1200px 600px at 50% -10%,#1a2236,#0b0e16);color:#eef2fb;overflow:hidden;display:flex;flex-direction:column;height:100vh}
+  .top{padding:14px 18px 6px;text-align:center}
+  .hello{font-size:.76rem;color:var(--mut)}
+  .league{font-size:.78rem;color:var(--mut);letter-spacing:.04em}
+  .bal{font-size:2.3rem;font-weight:800;margin-top:2px;display:flex;align-items:center;justify-content:center;gap:8px}
+  .bal .c{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3bf,var(--gold) 55%,#b8860b);box-shadow:0 0 14px #ffcf3f80}
+  .pertap{font-size:.8rem;color:var(--mut)}
+  .screen{flex:1;overflow-y:auto;display:none;flex-direction:column}
+  .screen.on{display:flex}
+  /* TAP */
+  .coinwrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative}
+  .coin{width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff6cc,var(--gold) 52%,#a9760a);box-shadow:0 14px 40px #ffcf3f40,inset 0 -10px 24px #00000040,inset 0 8px 18px #ffffff70;display:flex;align-items:center;justify-content:center;font-size:100px;cursor:pointer;transition:transform .06s;border:6px solid #ffe69a55}
+  .coin:active{transform:scale(.94)}
+  .float{position:absolute;font-size:1.9rem;font-weight:800;color:var(--gold);pointer-events:none;animation:up .8s ease-out forwards;text-shadow:0 2px 6px #000}
+  @keyframes up{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-90px)}}
+  .energy{padding:6px 18px 2px}
+  .ebar{height:11px;background:#222a3e;border-radius:10px;overflow:hidden}
+  .efill{height:100%;background:linear-gradient(90deg,#36c08a,#ffcf3f);transition:width .2s}
+  .erow{display:flex;justify-content:space-between;font-size:.78rem;color:var(--mut);margin:6px 2px 0}
+  .ups{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px}
+  /* lists */
+  .list{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .h2{padding:14px 16px 2px;font-size:1.15rem;font-weight:700}
+  .h2 .s{display:block;font-size:.8rem;color:var(--mut);font-weight:400;margin-top:2px}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .item .t{font-size:.92rem}.item .r{font-size:.78rem;color:var(--gold)}
+  .pill{font-size:.8rem;font-weight:700;padding:8px 14px;border-radius:10px;background:#1f6feb;color:#fff;cursor:pointer;white-space:nowrap}
+  .pill.done{background:#1d3326;color:var(--accent);cursor:default}
+  .pill.off{opacity:.5}
+  .ref{background:var(--card);border:1px dashed var(--gold);border-radius:12px;padding:12px;margin:0 14px;font-size:.82rem;word-break:break-all;color:#fff}
+  .big{font-size:.95rem;font-weight:700;background:linear-gradient(90deg,#36c08a,#1f6feb);border:none;color:#fff;border-radius:12px;padding:14px;margin:10px 14px;cursor:pointer}
+  .day{display:flex;gap:6px;padding:10px 14px;flex-wrap:wrap}
+  .d{flex:1;min-width:60px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;font-size:.72rem}
+  .d.cur{border-color:var(--gold);color:var(--gold)}
+  .d.got{opacity:.45}
+  .btn{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;cursor:pointer}
+  .btn b{display:block;color:#fff;font-size:.95rem}.btn span{font-size:.76rem;color:var(--mut)}
+  .btn.off{opacity:.5}
+  /* nav */
+  .nav{display:grid;grid-template-columns:repeat(4,1fr);background:#0d1220;border-top:1px solid var(--line)}
+  .nav div{padding:9px 0;text-align:center;font-size:.7rem;color:var(--mut);cursor:pointer}
+  .nav div .i{font-size:1.3rem;display:block}
+  .nav div.on{color:var(--gold)}
+  .badge{position:absolute;top:10px;right:10px;background:#10301f;color:var(--accent);font-size:.66rem;padding:3px 9px;border-radius:20px}
+</style>
+</head>
+<body>
+  <div class="badge">демо · Mini App</div>
+  <div class="top">
+    <div class="hello" id="hello"></div>
+    <div class="league" id="league">Лига: Бронза</div>
+    <div class="bal"><span class="c"></span><span id="bal">0</span></div>
+    <div class="pertap">+<span id="perTap">1</span> за тап</div>
+  </div>
+
+  <!-- ТАП -->
+  <div class="screen on" id="s-tap">
+    <div class="coinwrap" id="coinwrap"><div class="coin" id="coin">🪙</div></div>
+    <div class="energy">
+      <div class="ebar"><div class="efill" id="efill" style="width:100%"></div></div>
+      <div class="erow"><span>⚡ <span id="energy">1000</span>/<span id="emax">1000</span></span><span>реген +3/сек</span></div>
+    </div>
+    <div class="ups">
+      <div class="btn" id="upBtn"><b>Мультитап</b><span id="upInfo">ур.1 · 250</span></div>
+      <div class="btn" id="boostBtn"><b>Заряд ⚡</b><span id="boostInfo">полная энергия</span></div>
+    </div>
+  </div>
+
+  <!-- ЗАДАНИЯ -->
+  <div class="screen" id="s-tasks">
+    <div class="h2">Задания<span class="s">Выполняй — получай монеты (демо)</span></div>
+    <div class="list" id="taskList"></div>
+  </div>
+
+  <!-- ДРУЗЬЯ -->
+  <div class="screen" id="s-ref">
+    <div class="h2">Друзья<span class="s">Приглашай — получай <b style="color:var(--gold)">+5 000</b> за каждого</span></div>
+    <div style="text-align:center;font-size:2rem;font-weight:800;padding:8px"><span id="frCount">0</span> 👥</div>
+    <div class="ref" id="refLink">t.me/ваш_бот/app?startapp=ref_demo</div>
+    <button class="big" id="shareBtn">Пригласить друга</button>
+    <button class="big" id="demoFr" style="background:#222a3e">+ друг (демо)</button>
+  </div>
+
+  <!-- НАГРАДА -->
+  <div class="screen" id="s-daily">
+    <div class="h2">Ежедневная награда<span class="s">Заходи каждый день — награда растёт</span></div>
+    <div class="day" id="dayRow"></div>
+    <button class="big" id="claimBtn">Забрать награду</button>
+  </div>
+
+  <div class="nav">
+    <div class="on" data-s="tap"><span class="i">🪙</span>Тап</div>
+    <div data-s="tasks"><span class="i">📋</span>Задания</div>
+    <div data-s="ref"><span class="i">👥</span>Друзья</div>
+    <div data-s="daily"><span class="i">🎁</span>Награда</div>
+  </div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
+const hap = t => { if (tg && tg.HapticFeedback) try { t==='ok'?tg.HapticFeedback.notificationOccurred('success'):tg.HapticFeedback.impactOccurred('medium'); } catch(e){} };
+
+const DAILY = [500, 1000, 2500, 5000, 15000, 25000, 100000];
+const TASKS = [
+  {id:'sub', t:'Подписаться на канал проекта', r:5000},
+  {id:'chat', t:'Вступить в чат сообщества', r:3000},
+  {id:'rt', t:'Сделать репост анонса', r:2000},
+  {id:'x', t:'Подписаться в X (Twitter)', r:2500},
+];
+const S = JSON.parse(localStorage.getItem('fenixtap2')||'null') || {
+  bal:0, perTap:1, upLvl:1, energy:1000, emax:1000,
+  tasks:{}, friends:0, dailyDay:0, lastDaily:0
+};
+const REGEN=3; let lastBoost=0;
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('ru-RU');
+const league = b => b>=100000?'Алмаз':b>=25000?'Платина':b>=5000?'Золото':b>=1000?'Серебро':'Бронза';
+const upCost = () => S.upLvl*250;
+const save = () => localStorage.setItem('fenixtap2', JSON.stringify(S));
+
+function render(){
+  $('bal').textContent=fmt(S.bal); $('perTap').textContent=S.perTap;
+  $('energy').textContent=Math.floor(S.energy); $('emax').textContent=S.emax;
+  $('efill').style.width=(S.energy/S.emax*100)+'%';
+  $('league').textContent='Лига: '+league(S.bal);
+  $('upInfo').textContent='ур.'+S.upLvl+' · '+fmt(upCost());
+  $('upBtn').classList.toggle('off', S.bal<upCost());
+  $('frCount').textContent=S.friends;
+}
+function renderTasks(){
+  $('taskList').innerHTML='';
+  TASKS.forEach(t=>{
+    const done=S.tasks[t.id];
+    const el=document.createElement('div'); el.className='item';
+    el.innerHTML=`<div><div class="t">${t.t}</div><div class="r">+${fmt(t.r)} 🪙</div></div>`;
+    const b=document.createElement('div'); b.className='pill'+(done?' done':''); b.textContent=done?'✓ готово':'Выполнить';
+    if(!done) b.onclick=()=>{ S.tasks[t.id]=1; S.bal+=t.r; hap('ok'); save(); render(); renderTasks(); };
+    el.appendChild(b); $('taskList').appendChild(el);
+  });
+}
+function renderDaily(){
+  const row=$('dayRow'); row.innerHTML='';
+  DAILY.forEach((r,i)=>{
+    const d=document.createElement('div'); d.className='d'+(i<S.dailyDay?' got':'')+(i===S.dailyDay?' cur':'');
+    d.innerHTML=`День ${i+1}<br><b style="color:var(--gold)">${fmt(r)}</b>`; row.appendChild(d);
+  });
+  const can=Date.now()-S.lastDaily>=20000; // демо: 20с вместо суток
+  $('claimBtn').classList.toggle('off',!can);
+  $('claimBtn').textContent=can?'Забрать награду':'Уже забрано (демо: 20с)';
+}
+
+$('coin').addEventListener('pointerdown', e=>{
+  if(S.energy<S.perTap) return;
+  S.energy-=S.perTap; S.bal+=S.perTap; hap('tap');
+  const r=$('coinwrap').getBoundingClientRect();
+  const f=document.createElement('div'); f.className='float'; f.textContent='+'+S.perTap;
+  f.style.left=(e.clientX-r.left-12)+'px'; f.style.top=(e.clientY-r.top-30)+'px';
+  $('coinwrap').appendChild(f); setTimeout(()=>f.remove(),800); render(); save();
+});
+$('upBtn').onclick=()=>{ if(S.bal<upCost())return; S.bal-=upCost(); S.perTap++; S.upLvl++; S.emax+=200; hap('ok'); render(); save(); };
+$('boostBtn').onclick=()=>{ if(Date.now()-lastBoost<60000)return; lastBoost=Date.now(); S.energy=S.emax; $('boostInfo').textContent='заряжено!'; setTimeout(()=>$('boostInfo').textContent='полная энергия',1500); render(); save(); };
+$('demoFr').onclick=()=>{ S.friends++; S.bal+=5000; hap('ok'); render(); save(); };
+$('shareBtn').onclick=()=>{ const link=$('refLink').textContent;
+  if(tg && tg.openTelegramLink){ try{ tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent('https://'+link)); return; }catch(e){} }
+  navigator.clipboard && navigator.clipboard.writeText(link); $('shareBtn').textContent='Ссылка скопирована!'; setTimeout(()=>$('shareBtn').textContent='Пригласить друга',1500);
+};
+$('claimBtn').onclick=()=>{ if(Date.now()-S.lastDaily<20000)return; const r=DAILY[S.dailyDay]; S.bal+=r; S.lastDaily=Date.now(); S.dailyDay=Math.min(S.dailyDay+1,DAILY.length-1); hap('ok'); render(); renderDaily(); save(); };
+
+document.querySelectorAll('.nav div').forEach(n=>n.onclick=()=>{
+  document.querySelectorAll('.nav div').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.screen').forEach(x=>x.classList.remove('on'));
+  n.classList.add('on'); $('s-'+n.dataset.s).classList.add('on');
+});
+
+setInterval(()=>{ if(S.energy<S.emax){ S.energy=Math.min(S.emax,S.energy+REGEN); render(); save(); } },1000);
+setInterval(renderDaily, 3000);
+
+if(tg && tg.initDataUnsafe && tg.initDataUnsafe.user){
+  const u=tg.initDataUnsafe.user; $('hello').textContent='Привет, '+(u.first_name||'игрок')+'! 👋';
+  $('refLink').textContent='t.me/tapalabot?start=ref_'+u.id;
+} else $('hello').textContent='Демо Telegram Mini App — тапай, задания, друзья, награда';
+
+render(); renderTasks(); renderDaily();
+</script>
+</body>
+</html>
